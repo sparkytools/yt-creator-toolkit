@@ -10,7 +10,9 @@ Hindi is handled properly: sentences end at `।`, and matras are not counted in
 
 ## Use it
 
-Download the project and open `index.html` in a browser.
+Open **https://sparkytools.github.io/yt-creator-toolkit/** in any browser, on a computer or phone.
+
+To use it offline, download the project and open `index.html`.
 
 ## Use the functions in code
 
