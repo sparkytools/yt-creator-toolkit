@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YT Creator Toolkit</title>
+<style>
+:root { color-scheme: light dark; --bg:light-dark(#f4f6f5,#111715); --card:light-dark(#fff,#1a2320); --ink:light-dark(#17211e,#e8efec); --soft:light-dark(#53625d,#a5b4ae); --line:light-dark(#c9d2ce,#3b4945); --main:light-dark(#0b6b50,#6fd3b0); --on:light-dark(#fff,#0c1a15); }
+:root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui, "Noto Sans Devanagari", sans-serif; }
+main { max-width:820px; margin:auto; padding:32px 16px 56px; }
+h1 { font-size:1.75rem; line-height:1.2; margin:0 0 6px; }
+h2 { font-size:1.2rem; margin:0 0 4px; }
+p { margin:0 0 14px; } .soft { color:var(--soft); }
+section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; margin-top:20px; }
+label { display:block; font-weight:600; font-size:.92rem; margin-bottom:4px; }
+textarea, input, select { width:100%; font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:9px 10px; }
+textarea { min-height:150px; resize:vertical; }
+.out { font-family:ui-monospace, monospace; font-size:.88rem; }
+.row { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin:14px 0; }
+.stats { display:flex; flex-wrap:wrap; gap:8px 32px; margin:14px 0 0; }
+.stats b { display:block; font-size:1.6rem; font-variant-numeric:tabular-nums; }
+.btns { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; }
+button { font:inherit; font-weight:600; padding:9px 16px; border-radius:6px; border:1px solid var(--main); background:transparent; color:var(--main); cursor:pointer; }
+button.go { background:var(--main); color:var(--on); }
+button:disabled { opacity:.45; cursor:default; }
+:focus-visible { outline:3px solid var(--main); outline-offset:2px; }
+.msg { min-height:1.5em; margin:0 0 8px; }
+</style>
+</head>
+<body>
+<main>
+<h1>YT Creator Toolkit</h1>
+<p class="soft">Time your script, create subtitles and repair broken ones. Your text stays in this browser and is never uploaded.</p>
+
+<section>
+<h2>1. Script to time and subtitles</h2>
+<p class="soft">Works with Hindi, Hinglish and English. Tags such as [whispers] are not counted.</p>
+<label for="script">Script</label>
+<textarea id="script" placeholder="Paste your script here"></textarea>
+<div class="row">
+<div><label for="wpm">Speaking speed (words/minute)</label><input id="wpm" type="number" min="40" max="400" value="150"></div>
+<div><label for="chars">Caption length</label><select id="chars"><option value="42">Standard video (42 characters)</option><option value="20">Shorts (20 characters)</option></select></div>
+<div><label for="total">Actual audio length (seconds)</label><input id="total" type="number" min="1" step="0.1" placeholder="Optional"></div>
+</div>
+<p class="soft">For a better estimate, read your script aloud for 1 minute and enter the number of words you spoke as the speed.</p>
+<div class="stats" aria-live="polite"><div><b id="time">0:00</b>estimated time</div><div><b id="count">0</b>words</div></div>
+<div class="btns"><button class="go" id="make">Create subtitles</button></div>
+</section>
+
+<section>
+<h2>2. Repair subtitles</h2>
+<p class="soft">Fixes overlaps, wrong order, reversed times, empty captions and numbering in SRT or VTT files.</p>
+<label for="file">Choose a file</label>
+<input id="file" type="file" accept=".srt,.vtt,.txt">
+<div class="row"><div><label for="shift">Shift timing (seconds, use minus for earlier)</label><input id="shift" type="number" step="0.1" value="0"></div></div>
+<label for="subs">Or paste subtitles</label>
+<textarea id="subs" class="out"></textarea>
+<div class="btns"><button class="go" id="fix">Repair subtitles</button></div>
+</section>
+
+<section>
+<h2>3. Result</h2>
+<p class="msg" id="msg" role="status">Create or repair subtitles above to see the result.</p>
+<div class="row"><div><label for="format">Format</label><select id="format"><option value="srt">SRT (YouTube)</option><option value="vtt">VTT (websites)</option></select></div></div>
+<label for="result">Subtitle file</label>
+<textarea id="result" class="out" readonly></textarea>
+<div class="btns"><button id="copy" disabled>Copy</button><button id="save" disabled>Download</button></div>
+</section>
+</main>
+<script src="toolkit.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let cues = [];
+const wpm = () => Math.min(400, Math.max(40, Number($('wpm').value) || 150));
+
+function stats() {
+  const total = Number($('total').value);
+  const s = Math.round(total > 0 ? total : Toolkit.estimateSeconds($('script').value, wpm()));
+  $('time').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  $('count').textContent = Toolkit.words($('script').value).length;
+}
+function render() {
+  $('result').value = cues.length ? ($('format').value === 'vtt' ? Toolkit.toVtt(cues) : Toolkit.toSrt(cues)) : '';
+  $('copy').disabled = $('save').disabled = !cues.length;
+}
+function show(next, message) {
+  cues = next; render(); $('msg').textContent = message;
+  if (cues.length) $('msg').scrollIntoView({ block: 'center' });
+}
+['script', 'wpm', 'total'].forEach((id) => $(id).addEventListener('input', stats));
+$('format').addEventListener('change', render);
+$('make').addEventListener('click', () => {
+  const made = Toolkit.scriptToCues($('script').value, { wpm: wpm(), maxChars: Number($('chars').value), totalSeconds: Number($('total').value) });
+  show(made, made.length ? 'Captions created: ' + made.length + '. Timing is an estimate, so check it against your video.' : 'Enter a script first.');
+});
+$('fix').addEventListener('click', () => {
+  const parsed = Toolkit.parseSubtitles($('subs').value);
+  if (!parsed.length) return show([], 'No subtitle times found. Add SRT or VTT text.');
+  const { cues: fixed, report: r } = Toolkit.fixCues(parsed, { shiftMs: Math.round(Number($('shift').value) * 1000) || 0 });
+  const names = { overlaps: 'overlapping', reordered: 'out of order', badEnd: 'reversed time', merged: 'same start time (merged)', removed: 'empty or before zero (removed)', extended: 'too short' };
+  const done = Object.keys(names).filter((k) => r[k]).map((k) => r[k] + ' ' + names[k]);
+  show(fixed, 'Captions ready: ' + fixed.length + '. ' + (done.length ? 'Fixed: ' + done.join(', ') + '.' : 'No timing problems found.'));
+});
+$('file').addEventListener('change', async () => { const f = $('file').files[0]; if (f) $('subs').value = await f.text(); });
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('result').value); $('msg').textContent = 'Copied.'; }
+  catch { $('result').focus(); $('result').select(); $('msg').textContent = 'Text selected. Press Ctrl+C (Cmd+C on Mac) to copy.'; }
+});
+$('save').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('result').value], { type: 'text/plain;charset=utf-8' }));
+  a.download = 'subtitles.' + $('format').value; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+stats();
+</script>
+</body>
+</html>
